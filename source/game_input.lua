@@ -18,6 +18,15 @@ function GameInput:init()
     self.size_crank_accumulator = 0
 end
 
+--- Re-read the crank position and drop partial turns. Call on every mode
+-- change (size select, generating, play, Quit button) and on resume, so the
+-- first frame of the new mode does not apply a stale delta.
+function GameInput:resync()
+    self.last_crank_position = pd.getCrankPosition()
+    self.crank_accumulator = 0
+    self.size_crank_accumulator = 0
+end
+
 --- Handle input for size selection screen
 -- @param current_size number: Currently selected puzzle size
 -- @return number, boolean: new size, whether size changed
@@ -121,12 +130,10 @@ function GameInput:handle_game_input(selected_cell, puzzle_size, quit_button_sel
             action = crank_action
             moved = true
         end
-        
-        -- Handle menu button for clearing cells
-        if pd.buttonJustPressed(pd.kButtonMenu) then
-            action = "clear"
-            moved = true
-        end
+    else
+        -- The crank is not read on the Quit button; keep it in sync so the
+        -- first frame back on the grid carries no stale delta.
+        self:resync()
     end
     
     return new_cell, new_quit_selected, moved, action

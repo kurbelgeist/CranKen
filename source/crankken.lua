@@ -15,11 +15,15 @@ class("CranKen").extends()
 local STATE_SIZE_SELECTION = 1
 local STATE_PLAYING = 2
 local STATE_COMPLETED = 3
+local STATE_LOADING = 4  -- showing "Generating…" while a puzzle is built
 
 function CranKen:init()
     -- Initialize game state
     self.state = STATE_SIZE_SELECTION
     self.selected_size = 5  -- Start with 5x5 as middle option
+    self.pending_size = nil -- size being generated during STATE_LOADING
+    self.gen_coroutine = nil -- incremental puzzle-generation coroutine
+    self.loading_frames = 0 -- frame counter for the loading splash animation
     self.puzzle = nil
     self.player_grid = nil
     self.selected_cell = {x = 1, y = 1}
@@ -44,6 +48,8 @@ end
 function CranKen:update()
     if self.state == STATE_SIZE_SELECTION then
         self:update_size_selection()
+    elseif self.state == STATE_LOADING then
+        self:update_loading()
     elseif self.state == STATE_PLAYING then
         self:update_game()
     elseif self.state == STATE_COMPLETED then
@@ -60,8 +66,55 @@ function CranKen:update_size_selection()
     end
     
     if pd.buttonJustPressed(pd.kButtonA) then
-        self:start_game(self.selected_size)
+        self:begin_loading(self.selected_size)
+    end
+end
+
+--- Enter STATE_LOADING and kick off incremental puzzle generation.
+-- Generation runs inside a coroutine that the solver yields out of once per
+-- frame (see PuzzleGenerator yield_enabled), so update() never blocks even on
+-- large grids and the device stays responsive.
+function CranKen:begin_loading(size)
+    self.pending_size = size
+    self.state = STATE_LOADING
+    self.loading_frames = 0
+
+    local generator = self.puzzle_generator
+    generator.yield_enabled = true
+    self.gen_coroutine = coroutine.create(function()
+        return generator:generate_puzzle(size)
+    end)
+
+    self.ui:draw_loading(size, 0)
+end
+
+function CranKen:update_loading()
+    self.loading_frames += 1
+
+    -- Give the generator a fresh per-frame time budget, then run one slice.
+    self.puzzle_generator.frame_start = pd.getCurrentTimeMilliseconds()
+    local ok, result = coroutine.resume(self.gen_coroutine)
+
+    if not ok then
+        -- Generation errored: fall back to a direct build so the player still
+        -- gets a game rather than a stuck screen.
+        print("CranKen: incremental generation failed: " .. tostring(result))
+        self.puzzle_generator.yield_enabled = false
+        self.gen_coroutine = nil
+        self:start_game(self.pending_size)
         self:draw_game()
+        return
+    end
+
+    if coroutine.status(self.gen_coroutine) == "dead" then
+        -- Done: `result` is the finished, guaranteed-unique puzzle.
+        self.puzzle_generator.yield_enabled = false
+        self.gen_coroutine = nil
+        self:start_game(self.pending_size, result)
+        self:draw_game()
+    else
+        -- Still working; keep the animated splash up.
+        self.ui:draw_loading(self.pending_size, self.loading_frames)
     end
 end
 
@@ -132,12 +185,15 @@ end
 
 function CranKen:show_size_selection()
     self.state = STATE_SIZE_SELECTION
+    self.input:resync()
     self.ui:draw_size_selection(self.selected_size, self.best_times)
 end
 
-function CranKen:start_game(size)
+function CranKen:start_game(size, puzzle)
     self.state = STATE_PLAYING
-    self.puzzle = self:generate_puzzle(size)
+    -- Use a pre-generated puzzle (from incremental loading) when provided;
+    -- otherwise generate synchronously (fallback / safety path).
+    self.puzzle = puzzle or self:generate_puzzle(size)
     self.player_grid = {}
     
     -- Timer will be started when puzzle is first drawn
@@ -145,6 +201,7 @@ function CranKen:start_game(size)
     
     -- Reset quit button selection
     self.quit_button_selected = false
+    self.input:resync()
     
     -- Calculate dynamic cell size to fit on screen (with margins for UI elements)
     local max_grid_width, max_grid_height

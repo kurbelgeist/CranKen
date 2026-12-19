@@ -15,6 +15,34 @@ function GameUI:init()
     self.small_font = gfx.font.new("fonts/Mini Sans")
 end
 
+--- Draw the animated "Generating…" splash shown while a puzzle is being built.
+-- Larger grids take a moment to generate a guaranteed-unique puzzle; generation
+-- runs incrementally across frames, and this splash is redrawn each of those
+-- frames with a cycling ellipsis so the device visibly stays alive.
+-- @param size number: Puzzle size being generated
+-- @param frames number: Frames elapsed since loading began (drives the animation)
+function GameUI:draw_loading(size, frames)
+    frames = frames or 0
+    gfx.clear()
+    local system_font = gfx.getSystemFont()
+    gfx.setFont(system_font)
+
+    -- Center the fixed part; animate the dots to its right so nothing jumps.
+    local base = "Generating " .. size .. "x" .. size
+    local bw = system_font:getTextWidth(base)
+    local x = (400 - bw) / 2
+    gfx.drawText(base, x, 105)
+    local dots = string.rep(".", (frames // 8) % 4) -- 0-3 dots, cycling
+    gfx.drawText(dots, x + bw + 3, 105)
+
+    gfx.setFont(self.small_font)
+    local hint = "finding a puzzle with a unique solution"
+    local hw = self.small_font:getTextWidth(hint)
+    gfx.drawText(hint, (400 - hw) / 2, 135)
+
+    gfx.setFont(gfx.getFont())
+end
+
 --- Draw the size selection screen
 -- @param selected_size number: Currently selected puzzle size
 -- @param best_times BestTimes: Best times manager instance

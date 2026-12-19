@@ -12,16 +12,17 @@ local MILLISECONDS_PER_SECOND = 1000
 local SECONDS_PER_MINUTE = 60
 
 function BestTimes:init()
-    -- Load best times from datastore, initialize with nil values if not found
-    self.times = pd.datastore.read(DATASTORE_KEY) or {
-        [3] = nil,  -- 3x3 best time in milliseconds
-        [4] = nil,  -- 4x4 best time in milliseconds  
-        [5] = nil,  -- 5x5 best time in milliseconds
-        [6] = nil,  -- 6x6 best time in milliseconds
-        [7] = nil,  -- 7x7 best time in milliseconds
-        [8] = nil,  -- 8x8 best time in milliseconds
-        [9] = nil   -- 9x9 best time in milliseconds
-    }
+    -- Load best times from datastore. Saved files use string keys ("3".."9")
+    -- because JSON object keys are always strings; older saves read back the
+    -- same way, so accept both string and number keys.
+    self.times = {}
+    local stored = pd.datastore.read(DATASTORE_KEY) or {}
+    for key, time_ms in pairs(stored) do
+        local size = tonumber(key)
+        if size and type(time_ms) == "number" then
+            self.times[size] = time_ms
+        end
+    end
 end
 
 --- Get the best time for a specific puzzle size
@@ -61,5 +62,10 @@ end
 
 --- Save current times to datastore (private method)
 function BestTimes:_save()
-    pd.datastore.write(self.times, DATASTORE_KEY)
+    -- Write string keys: a JSON round trip turns integer keys into strings.
+    local out = {}
+    for size, time_ms in pairs(self.times) do
+        out[tostring(size)] = time_ms
+    end
+    pd.datastore.write(out, DATASTORE_KEY)
 end

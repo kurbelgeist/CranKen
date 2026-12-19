@@ -19,6 +19,13 @@ function pd.update()
     gfx.sprite.update()
 end
 
+function pd.gameWillResume()
+    -- The crank may have turned while the system menu was open.
+    if crankken_game then
+        crankken_game.input:resync()
+    end
+end
+
 function pd.gameWillTerminate()
     -- Save game state if needed
 end
