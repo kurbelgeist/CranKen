@@ -26,6 +26,8 @@ function pd.gameWillResume()
     end
 end
 
+pd.deviceDidUnlock = pd.gameWillResume   -- unlocking does not go through resume
+
 function pd.gameWillTerminate()
     -- Save game state if needed
 end
