@@ -4,7 +4,7 @@
 
 A math puzzle game for the Playdate handheld console, featuring crank-based input for an intuitive solving experience.
 
-**[Play on itch.io](https://geistpro.itch.io/cranken)**
+**[Play on itch.io](https://kurbelgeist.itch.io/cranken)**
 
 ## About
 
