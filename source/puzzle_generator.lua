@@ -319,6 +319,12 @@ function PuzzleGenerator:determine_cage_operation(cells, values)
             for _, v in ipairs(values) do
                 product = product * v
             end
+            -- four digits do not fit a cell: make that cage a sum
+            if product > 999 then
+                local sum = 0
+                for _, v in ipairs(values) do sum = sum + v end
+                return { cells = cells, operation = "+", target = sum }
+            end
             return {
                 cells = cells,
                 operation = "x",

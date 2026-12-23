@@ -51,6 +51,12 @@ g.selected_cell = { x = 1, y = 1 }
 for _ = 1, 5 do if g.state == 2 then H.frame("A") end end
 ok(g.state == 3 and not H.store.savedpuzzle, "a solved puzzle ends and leaves no save")
 
+H.frame("A")
+ok(g.state == 3, "one more A does not wipe the result away")
+for _ = 1, 21 do H.frame() end
+H.frame("A")
+ok(g.state == 1, "A leads on after a moment")
+
 -- every cage is one connected piece with its own target
 local gen, split = g.puzzle_generator, 0
 gen.yield_enabled = false
@@ -69,6 +75,11 @@ for _ = 1, 400 do
 	end
 end
 ok(split == 0, "no cage is split in two (" .. split .. ")")
+local widest = 0
+for _ = 1, 15 do
+	for _, c in ipairs(gen:generate_puzzle(9).cages) do widest = math.max(widest, c.target) end
+end
+ok(widest <= 999, "no target needs four digits (" .. widest .. ")")
 H.fuzz(20000)
 ok(true, "random input")
 H.done()

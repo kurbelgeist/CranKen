@@ -192,12 +192,15 @@ function CranKen:handle_puzzle_completion()
     pd.datastore.delete(SAVE_KEY)
     
     self.state = STATE_COMPLETED
+    self.completed_frames = 0
     self:draw_game()  -- Redraw the game first
     self.ui:draw_completion_popup(self.completion_time)  -- Then draw popup overlay
 end
 
 function CranKen:update_completed()
-    if pd.buttonJustPressed(pd.kButtonA) then
+    -- A types digits too: ignore it for a moment, or the time flashes past
+    self.completed_frames += 1
+    if self.completed_frames > 20 and pd.buttonJustPressed(pd.kButtonA) then
         self:show_size_selection()
     end
 end
