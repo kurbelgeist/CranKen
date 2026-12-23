@@ -11,6 +11,9 @@ local gfx <const> = pd.graphics
 
 class("CranKen").extends()
 
+-- An unfinished puzzle survives leaving the game (one slot).
+local SAVE_KEY = "savedpuzzle"
+
 -- Game states
 local STATE_SIZE_SELECTION = 1
 local STATE_PLAYING = 2
@@ -89,6 +92,13 @@ function CranKen:begin_loading(size)
 end
 
 function CranKen:update_loading()
+    if pd.buttonJustPressed(pd.kButtonB) then
+        self.puzzle_generator.yield_enabled = false
+        self.gen_coroutine = nil
+        self:show_size_selection()
+        return
+    end
+
     self.loading_frames += 1
 
     -- Give the generator a fresh per-frame time budget, then run one slice.
@@ -128,12 +138,20 @@ function CranKen:update_game()
     -- Update game state
     self.selected_cell = new_cell
     self.quit_button_selected = new_quit_selected
+    if not new_quit_selected then self.ui.quit_armed = false end
     
     -- Handle actions
     if action then
         if action == "quit" then
-            self:show_size_selection()
-            return
+            -- Quit sits right below the grid, and A also types digits: one A
+            -- too many must not throw the puzzle away.
+            if self.ui.quit_armed then
+                self.ui.quit_armed = false
+                pd.datastore.delete(SAVE_KEY)
+                self:show_size_selection()
+                return
+            end
+            self.ui.quit_armed = true
         elseif action == "increment" or action == "decrement" or action == "clear" then
             self:handle_cell_action(action)
             moved = true
@@ -171,6 +189,7 @@ function CranKen:handle_puzzle_completion()
     
     -- Update best time if this is a new record
     self.best_times:update_best_time(self.puzzle.size, self.completion_time)
+    pd.datastore.delete(SAVE_KEY)
     
     self.state = STATE_COMPLETED
     self:draw_game()  -- Redraw the game first
@@ -181,6 +200,45 @@ function CranKen:update_completed()
     if pd.buttonJustPressed(pd.kButtonA) then
         self:show_size_selection()
     end
+end
+
+--- Keep the puzzle on the board. Called when the game closes or sleeps.
+function CranKen:save_puzzle()
+    if self.state ~= STATE_PLAYING then return end
+    local cages = {}
+    for i, cage in ipairs(self.puzzle.cages) do
+        cages[i] = { cells = cage.cells, operation = cage.operation, target = cage.target }
+    end
+    local elapsed = 0
+    if self.puzzle_start_time ~= 0 then
+        elapsed = pd.getCurrentTimeMilliseconds() - self.puzzle_start_time
+    end
+    pd.datastore.write({
+        size = self.puzzle.size, solution = self.puzzle.solution, cages = cages,
+        grid = self.player_grid, elapsed = elapsed,
+        x = self.selected_cell.x, y = self.selected_cell.y,
+    }, SAVE_KEY)
+end
+
+--- Put a saved puzzle back on the board.
+-- @return boolean: true if there was one
+function CranKen:resume_puzzle()
+    local saved = pd.datastore.read(SAVE_KEY)
+    if not saved or not saved.size or not saved.cages or not saved.grid then return false end
+    local size = math.floor(saved.size)
+    for x = 1, size do
+        if not saved.grid[x] or #saved.grid[x] ~= size then return false end
+    end
+    self.selected_size = size
+    self:start_game(size, { size = size, solution = saved.solution, cages = saved.cages })
+    for x = 1, size do
+        for y = 1, size do self.player_grid[x][y] = math.floor(saved.grid[x][y]) end
+    end
+    self.selected_cell = { x = math.floor(saved.x or 1), y = math.floor(saved.y or 1) }
+    self.puzzle_start_time = pd.getCurrentTimeMilliseconds() - (saved.elapsed or 0)
+    if self.puzzle_start_time == 0 then self.puzzle_start_time = -1 end -- 0 means "not started"
+    self:draw_game()
+    return true
 end
 
 function CranKen:show_size_selection()

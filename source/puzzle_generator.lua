@@ -621,6 +621,11 @@ function PuzzleGenerator:reveal_cell_as_given(puzzle, cx, cy)
     local cage = puzzle.cages[ci]
     if #cage.cells == 1 then return end -- already a given
 
+    if cell_idx > 1 then
+        for i = #cage.cells, cell_idx + 1, -1 do
+            self:reveal_cell_as_given(puzzle, cage.cells[i][1], cage.cells[i][2])
+        end
+    end
     table.remove(cage.cells, cell_idx)
 
     table.insert(puzzle.cages, {

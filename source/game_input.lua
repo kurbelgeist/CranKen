@@ -94,6 +94,7 @@ function GameInput:_handle_size_crank(current_size)
                 return SIZES[current_index - 1]
             end
         end
+        self.size_crank_accumulator = 0
     end
     
     return current_size
@@ -117,6 +118,8 @@ function GameInput:handle_game_input(selected_cell, puzzle_size, quit_button_sel
         quit_button_selected
     )
     
+    if moved then self.crank_accumulator = 0 end
+
     -- Handle action buttons
     action = self:_handle_action_buttons(quit_button_selected)
     if action then

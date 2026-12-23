@@ -39,6 +39,9 @@ function GameUI:draw_loading(size, frames)
     local hint = "finding a puzzle with a unique solution"
     local hw = self.small_font:getTextWidth(hint)
     gfx.drawText(hint, (400 - hw) / 2, 135)
+    gfx.setFont(system_font)
+    local cancel = "Ⓑ cancel"
+    gfx.drawText(cancel, (400 - system_font:getTextWidth(cancel)) / 2, 200)
 
     gfx.setFont(gfx.getFont())
 end
@@ -177,7 +180,7 @@ function GameUI:draw_game(puzzle, player_grid, selected_cell, quit_button_select
     gfx.clear()
     
     -- Draw elapsed time in upper right corner
-    if puzzle_start_time > 0 then
+    if puzzle_start_time ~= 0 then
         local elapsed_ms = pd.getCurrentTimeMilliseconds() - puzzle_start_time
         local elapsed_seconds = math.floor(elapsed_ms / 1000)
         local minutes = math.floor(elapsed_seconds / 60)
@@ -195,7 +198,7 @@ function GameUI:draw_game(puzzle, player_grid, selected_cell, quit_button_select
     end
     
     -- Draw quit button in bottom right corner
-    local quit_text = "Quit"
+    local quit_text = self.quit_armed and "Quit?" or "Quit"
     local font = gfx.getFont()
     local quit_width = font:getTextWidth(quit_text)
     local quit_x = 400 - quit_width - 10
@@ -236,8 +239,8 @@ function GameUI:draw_game(puzzle, player_grid, selected_cell, quit_button_select
                 local system_font = gfx.getSystemFont()
                 gfx.setFont(system_font)
                 
-                local text_x = screen_x + cell_size / 2 - 2
-                local text_y = screen_y + cell_size / 2 - 8
+                local text_x = screen_x + cell_size - 12
+                local text_y = screen_y + cell_size - 16
                 gfx.drawText(tostring(value), text_x, text_y)
                 
                 -- Reset to default font
@@ -249,7 +252,7 @@ function GameUI:draw_game(puzzle, player_grid, selected_cell, quit_button_select
     end
     
     -- Third pass: Draw cage targets
-    self:draw_cage_targets(puzzle, selected_cell, grid_offset_x, grid_offset_y, cell_size)
+    self:draw_cage_targets(puzzle, not quit_button_selected and selected_cell or nil, grid_offset_x, grid_offset_y, cell_size)
 end
 
 function GameUI:draw_cage_boundaries(puzzle, grid_offset_x, grid_offset_y, cell_size)
@@ -321,12 +324,19 @@ function GameUI:draw_cage_targets(puzzle, selected_cell, grid_offset_x, grid_off
             end
             
             -- Check if this cage's first cell is selected for highlighting
-            local is_selected = (first_cell[1] == selected_cell.x and first_cell[2] == selected_cell.y)
+            local is_selected = selected_cell and (first_cell[1] == selected_cell.x and first_cell[2] == selected_cell.y)
             
             -- Draw target text in smaller font
             gfx.setFont(self.small_font)
+
+            -- On 9x9 a label like "252x" is wider than its cell and runs into the
+            -- next one. Only a product reaches three digits, so the x can go.
+            if cage.operation == "x" and self.small_font:getTextWidth(target_text) > cell_size - 2 then
+                target_text = tostring(cage.target)
+            end
             
             if is_selected then
+                gfx.fillRect(screen_x - 1, screen_y - 1, self.small_font:getTextWidth(target_text) + 2, 10)
                 gfx.setImageDrawMode(gfx.kDrawModeInverted)
             end
             

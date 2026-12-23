@@ -29,9 +29,10 @@ end
 pd.deviceDidUnlock = pd.gameWillResume   -- unlocking does not go through resume
 
 function pd.gameWillTerminate()
-    -- Save game state if needed
+    if crankken_game then crankken_game:save_puzzle() end
 end
+pd.deviceWillSleep = pd.gameWillTerminate
 
 -- Initialize the game
 crankken_game = CranKen()
-crankken_game:show_size_selection()
+if not crankken_game:resume_puzzle() then crankken_game:show_size_selection() end
