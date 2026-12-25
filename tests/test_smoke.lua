@@ -32,6 +32,16 @@ ok(again:resume_puzzle() and again.state == 2, "and the next start brings it bac
 ok(again.player_grid[1][1] == 3 and #again.puzzle.cages == #g.puzzle.cages, "with its digits and cages")
 ok(H.ms - again.puzzle_start_time >= 60000, "and its time")
 
+local before = H.ms - g.puzzle_start_time
+playdate.deviceWillLock()
+H.ms = H.ms + 300000
+playdate.deviceWillSleep()
+ok(H.store.savedpuzzle.elapsed == before, "a save made while locked does not count the locked time")
+playdate.deviceDidUnlock()
+ok(H.ms - g.puzzle_start_time == before, "the timer does not run while the device is locked")
+H.ms = H.ms + 1000
+ok(H.ms - g.puzzle_start_time == before + 1000, "and runs on after the unlock")
+
 for _ = 1, 5 do H.frame("D") end
 ok(g.quit_button_selected, "down leads to Quit")
 H.frame("A")

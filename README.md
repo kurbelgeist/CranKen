@@ -2,7 +2,7 @@
 
 # CranKen
 
-A KenKen puzzle for [Playdate](https://play.date), with the digits on the crank. Grids go from 3x3 to 9x9. Every puzzle is generated new and has exactly one solution.
+A cage-arithmetic puzzle for [Playdate](https://play.date), with the digits on the crank. Grids go from 3x3 to 9x9. Every puzzle is generated new and has exactly one solution.
 
 - Get it for Playdate: https://kurbelgeist.itch.io/cranken
 - All games: https://kurbelgeist.github.io

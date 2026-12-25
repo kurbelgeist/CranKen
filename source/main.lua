@@ -26,7 +26,15 @@ function pd.gameWillResume()
     end
 end
 
-pd.deviceDidUnlock = pd.gameWillResume   -- unlocking does not go through resume
+function pd.deviceWillLock()
+    -- The puzzle timer does not count the time the device is locked.
+    if crankken_game then crankken_game:hold_timer() end
+end
+
+function pd.deviceDidUnlock()   -- unlocking does not go through resume
+    if crankken_game then crankken_game:release_timer() end
+    pd.gameWillResume()
+end
 
 function pd.gameWillTerminate()
     if crankken_game then crankken_game:save_puzzle() end

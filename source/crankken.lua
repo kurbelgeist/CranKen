@@ -213,7 +213,9 @@ function CranKen:save_puzzle()
         cages[i] = { cells = cage.cells, operation = cage.operation, target = cage.target }
     end
     local elapsed = 0
-    if self.puzzle_start_time ~= 0 then
+    if self.held_elapsed then
+        elapsed = self.held_elapsed
+    elseif self.puzzle_start_time ~= 0 then
         elapsed = pd.getCurrentTimeMilliseconds() - self.puzzle_start_time
     end
     pd.datastore.write({
@@ -221,6 +223,22 @@ function CranKen:save_puzzle()
         grid = self.player_grid, elapsed = elapsed,
         x = self.selected_cell.x, y = self.selected_cell.y,
     }, SAVE_KEY)
+end
+
+--- Stop the puzzle clock. Called when the device locks.
+function CranKen:hold_timer()
+    if self.state ~= STATE_PLAYING or self.puzzle_start_time == 0 or self.held_elapsed then return end
+    self.held_elapsed = pd.getCurrentTimeMilliseconds() - self.puzzle_start_time
+end
+
+--- Let the puzzle clock run on from where it was held.
+function CranKen:release_timer()
+    if not self.held_elapsed then return end
+    if self.state == STATE_PLAYING and self.puzzle_start_time ~= 0 then
+        self.puzzle_start_time = pd.getCurrentTimeMilliseconds() - self.held_elapsed
+        if self.puzzle_start_time == 0 then self.puzzle_start_time = -1 end -- 0 means "not started"
+    end
+    self.held_elapsed = nil
 end
 
 --- Put a saved puzzle back on the board.
